@@ -44,7 +44,14 @@ jobs:
         with:
           outcome: ${{ steps.lint.outcome }}
 
-      - run: bash gradlew build
+      - run: bash gradlew check shadowJar
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/libs/jvm-template.jar
+          archive: false
+          retention-days: 3
+          if-no-files-found: error
 
   autofix:
     name: Autofix
