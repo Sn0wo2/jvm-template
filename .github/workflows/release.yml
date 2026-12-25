@@ -1,0 +1,187 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release (e.g. 0.1.1)
+        required: true
+        type: string
+      snapshot:
+        description: Build a snapshot without tagging or publishing
+        type: boolean
+      chocolatey_only:
+        description: Push the existing release's Chocolatey package
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: release-${{ inputs.snapshot && format('snapshot-{0}', github.ref) || 'publish' }}
+  cancel-in-progress: ${{ inputs.snapshot == true }}
+
+jobs:
+  prepare:
+    if: ${{ !inputs.chocolatey_only }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      checks: read
+    outputs:
+      skip: ${{ steps.release.outputs.skip }}
+      version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.tag.outputs.sha || steps.release.outputs.sha }}
+    steps:
+      - uses: Sn0wo2/actions/release-prepare@v1
+        id: release
+        with:
+          version: ${{ inputs.version || github.ref_name }}
+          snapshot: ${{ inputs.snapshot }}
+
+      - uses: Sn0wo2/actions/reuse-ci@v1
+        id: ci
+        if: github.event_name == 'push' && steps.release.outputs.skip != 'true'
+        timeout-minutes: 15
+
+      - &java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "27"
+
+      - &gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Check the release candidate
+        if: steps.release.outputs.skip != 'true' && steps.ci.outputs.reused != 'true'
+        run: bash gradlew build
+
+      - uses: Sn0wo2/actions/release-tag@v1
+        id: tag
+        if: ${{ !inputs.snapshot && steps.release.outputs.skip != 'true' }}
+        with:
+          version: ${{ steps.release.outputs.version }}
+
+  windows:
+    needs: prepare
+    if: inputs.snapshot || needs.prepare.outputs.skip != 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - &checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - *java
+      - *gradle
+
+      - shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          bash gradlew shadowJar -PreleaseVersion="$VERSION"
+          jpackage --type app-image --win-console --name jvm-template --input build/libs --main-jar jvm-template.jar --dest build/windows
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: build/windows
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+
+  snapshot:
+    needs: [prepare, windows]
+    if: inputs.snapshot
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+
+      - &windows
+        uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: build/windows
+
+      - *java
+      - *gradle
+
+      - uses: Sn0wo2/actions/goreleaser-setup@v1
+
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          args: release --clean --snapshot
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: v${{ needs.prepare.outputs.version }}
+
+      - uses: Sn0wo2/actions/podman@v1
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: release-snapshot
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.nupkg
+            dist/winget/manifests/**/*.yaml
+            dist/scoop/bucket/*.json
+            dist/*checksums.txt
+            dist/artifacts.json
+            dist/metadata.json
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  release:
+    needs: [prepare, windows]
+    if: ${{ !inputs.snapshot && needs.prepare.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - *checkout
+
+      - *windows
+
+      - *java
+      - *gradle
+
+      - uses: Sn0wo2/actions/goreleaser-setup@v1
+        with:
+          login: true
+
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          args: release --clean --skip=validate
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: v${{ needs.prepare.outputs.version }}
+          SCOOP_TOKEN: ${{ secrets.SCOOP_TOKEN }}
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+
+      - uses: Sn0wo2/actions/podman@v1
+        with:
+          push: true
+
+  chocolatey:
+    if: ${{ inputs.chocolatey_only && !inputs.snapshot }}
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: Sn0wo2/actions/chocolatey-push@v1
+        with:
+          version: ${{ inputs.version }}
+          api-key: ${{ secrets.CHOCOLATEY_API_KEY }}

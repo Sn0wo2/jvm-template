@@ -1,0 +1,124 @@
+version: 2
+project_name: jvm-template
+
+before:
+  hooks:
+    - bash gradlew shadowJar -PreleaseVersion={{ .Version }}
+
+builds:
+  - builder: bun
+    tool: bash
+    command: -c
+    flags:
+      - 'cp "build/windows/jvm-template/{{ .Name }}" "{{ .Path }}"'
+    targets: [windows-x64-baseline]
+
+archives:
+  - id: windows
+    formats: [zip]
+    files:
+      - LICENSE
+      - src: build/windows/jvm-template/app
+        dst: app
+      - src: build/windows/jvm-template/runtime
+        dst: runtime
+
+  - meta: true
+    name_template: "{{ .ProjectName }}_{{ .Version }}"
+    formats: [tar.gz, zip]
+    files:
+      - build/libs/jvm-template.jar
+      - LICENSE
+
+scoops:
+  - description: A Kotlin project template
+    homepage: https://github.com/Sn0wo2/jvm-template
+    license: Apache-2.0
+    commit_author:
+      name: github-actions[bot]
+      email: 41898282+github-actions[bot]@users.noreply.github.com
+    skip_upload: '{{ if index .Env "SCOOP_TOKEN" }}auto{{ else }}true{{ end }}'
+    repository:
+      owner: Sn0wo2
+      name: situla
+      token: '{{ .Env.SCOOP_TOKEN }}'
+    directory: bucket
+
+winget:
+  - publisher: Sn0wo2
+    short_description: A Kotlin project template
+    homepage: https://github.com/Sn0wo2/jvm-template
+    publisher_url: https://github.com/Sn0wo2
+    publisher_support_url: https://github.com/Sn0wo2/jvm-template/issues
+    license: Apache-2.0
+    license_url: https://github.com/Sn0wo2/jvm-template/blob/main/LICENSE
+    skip_upload: '{{ if index .Env "WINGET_TOKEN" }}auto{{ else }}true{{ end }}'
+    repository:
+      owner: Sn0wo2
+      name: winget-pkgs
+      token: '{{ .Env.WINGET_TOKEN }}'
+      pull_request:
+        enabled: true
+        base:
+          owner: microsoft
+          name: winget-pkgs
+          branch: master
+
+chocolateys:
+  - project_url: https://github.com/Sn0wo2/jvm-template
+    project_source_url: https://github.com/Sn0wo2/jvm-template
+    package_source_url: https://github.com/Sn0wo2/jvm-template/blob/main/.goreleaser.yml
+    bug_tracker_url: https://github.com/Sn0wo2/jvm-template/issues
+    license_url: https://github.com/Sn0wo2/jvm-template/blob/main/LICENSE
+    owners: Sn0wo2
+    authors: Sn0wo2
+    summary: A Kotlin project template
+    description: A Kotlin project template.
+    tags: kotlin jvm cli
+    release_notes: https://github.com/Sn0wo2/jvm-template/releases/tag/{{ .Tag }}
+    api_key: '{{ if not .Prerelease }}{{ index .Env "CHOCOLATEY_API_KEY" }}{{ end }}'
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ .Version }}-next"
+
+changelog:
+  use: github
+  groups:
+    - title: 「Features」
+      regexp: "^.*feat(?:\\([^)]+\\))?:+.*$"
+    - title: 「Bug Fixes」
+      regexp: "^.*fix(?:\\([^)]+\\))?:+.*$"
+      order: 1
+    - title: 「Performance Improvements」
+      regexp: "^.*perf(?:\\([^)]+\\))?:+.*$"
+      order: 2
+    - title: 「Documentation」
+      regexp: "^.*docs(?:\\([^)]+\\))?:+.*$"
+      order: 3
+    - title: 「Maintenance & Chores」
+      regexp: "^.*chore(?:\\([^)]+\\))?:+.*$"
+      order: 4
+    - title: 「Code Refactoring」
+      regexp: "^.*refactor(?:\\([^)]+\\))?:+.*$"
+      order: 5
+    - title: 「Tests」
+      regexp: "^.*test(?:\\([^)]+\\))?:+.*$"
+      order: 6
+    - title: 「Dependency Updates」
+      regexp: "^.*deps(?:\\([^)]+\\))?:+.*$"
+      order: 7
+    - title: 「Others」
+      order: 999
+
+release:
+  extra_files:
+    - glob: dist/*.nupkg
+  prerelease: auto
+  replace_existing_artifacts: true
+  header: |
+    {{ if .Prerelease }}
+    > ⚠️ **WARNING: This is a pre-release version and is not recommended for production use.**
+    {{ end }}
