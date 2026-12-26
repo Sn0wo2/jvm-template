@@ -25,7 +25,9 @@ archives:
 
   - meta: true
     name_template: "{{ .ProjectName }}_{{ .Version }}"
-    formats: [tar.gz, zip]
+    formats: [tar.zst, zip]
+    zstd:
+      level: better
     files:
       - build/libs/jvm-template.jar
       - LICENSE
