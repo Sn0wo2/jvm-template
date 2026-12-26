@@ -37,7 +37,7 @@ jobs:
         if: matrix.language == 'java-kotlin'
         with:
           distribution: temurin
-          java-version: "27"
+          java-version: "25"
 
       - uses: gradle/actions/setup-gradle@v6
         if: matrix.language == 'java-kotlin'
@@ -50,7 +50,7 @@ jobs:
       - name: Compile with Kotlin 2.4.21 for CodeQL
         if: matrix.language == 'java-kotlin'
         run: |
-          sed -i -E 's/(kotlin\("jvm"\) version )"[^"]+"/\1"2.4.21"/' build.gradle.kts
+          sed -i -E 's/(kotlin\("jvm"\) version )"[^"]+"/\1"2.4.21"/; s/jvmToolchain\([0-9]+\)/jvmToolchain(25)/' build.gradle.kts
           bash gradlew compileKotlin --no-build-cache --rerun-tasks
 
       - uses: github/codeql-action/analyze@v4
