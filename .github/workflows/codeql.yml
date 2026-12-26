@@ -45,7 +45,13 @@ jobs:
       - uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.language == 'java-kotlin' && 'autobuild' || 'none' }}
+          build-mode: ${{ matrix.language == 'java-kotlin' && 'manual' || 'none' }}
+
+      - name: Compile with Kotlin 2.4.21 for CodeQL
+        if: matrix.language == 'java-kotlin'
+        run: |
+          sed -i -E 's/(kotlin\("jvm"\) version )"[^"]+"/\1"2.4.21"/' build.gradle.kts
+          bash gradlew compileKotlin --no-build-cache --rerun-tasks
 
       - uses: github/codeql-action/analyze@v4
         with:
