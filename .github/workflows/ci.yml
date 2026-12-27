@@ -19,7 +19,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      autofix: ${{ steps.patch.outputs.changed }}
+      autofix: ${{ steps.patch.outputs.autofix }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,16 +35,17 @@ jobs:
       - name: Apply lint fixes
         id: lint
         continue-on-error: true
-        run: bash gradlew spotlessApply
+        run: ./gradlew spotlessApply
 
       - name: Save lint fixes
         uses: Sn0wo2/actions/lint-fixes@v1
         id: patch
         if: ${{ !cancelled() }}
         with:
+          name: &tool jvm
           outcome: ${{ steps.lint.outcome }}
 
-      - run: bash gradlew check shadowJar
+      - run: ./gradlew check shadowJar
 
       - uses: actions/upload-artifact@v7
         with:
@@ -67,7 +68,7 @@ jobs:
       - name: Update autofix pull request
         uses: Sn0wo2/actions/autofix@v1
         with:
-          name: jvm
+          name: *tool
           body: Automated Spotless fixes from CI
           changed: ${{ needs.check.outputs.autofix }}
           token: ${{ secrets.AUTOFIX_TOKEN || github.token }}

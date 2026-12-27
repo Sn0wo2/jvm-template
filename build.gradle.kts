@@ -1,12 +1,12 @@
 plugins {
-	kotlin("jvm") version "2.5.0"
+	kotlin("jvm")
 	id("com.diffplug.spotless") version "8.12.0"
 	id("com.gradleup.shadow") version "9.6.1"
 	application
 }
 
 kotlin {
-	jvmToolchain(27)
+	jvmToolchain(providers.gradleProperty("javaVersion").getOrElse("27").toInt())
 }
 
 spotless {

@@ -49,9 +49,7 @@ jobs:
 
       - name: Compile with Kotlin 2.4.21 for CodeQL
         if: matrix.language == 'java-kotlin'
-        run: |
-          sed -i -E 's/(kotlin\("jvm"\) version )"[^"]+"/\1"2.4.21"/; s/jvmToolchain\([0-9]+\)/jvmToolchain(25)/' build.gradle.kts
-          bash gradlew compileKotlin --no-build-cache --rerun-tasks
+        run: ./gradlew compileKotlin -PkotlinVersion=2.4.21 -PjavaVersion=25 --no-build-cache --rerun-tasks
 
       - uses: github/codeql-action/analyze@v4
         with:
