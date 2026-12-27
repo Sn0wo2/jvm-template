@@ -7,6 +7,10 @@ plugins {
 
 kotlin {
 	jvmToolchain(providers.gradleProperty("javaVersion").getOrElse("27").toInt())
+	compilerOptions {
+		allWarningsAsErrors.set(true)
+		extraWarnings.set(true)
+	}
 }
 
 spotless {
